@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Circle</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f6f0ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#29233a;min-height:100vh;display:grid;place-items:center;padding:20px}
+    main{width:min(100%,420px);background:white;border-radius:24px;padding:28px;box-shadow:0 12px 40px #34205a18}
+    h1{margin:0;color:#7652c8;font-size:34px}p{color:#706b7c;line-height:1.5}
+    label{display:block;font-weight:600;margin:14px 0 6px}input{width:100%;padding:13px;border:1px solid #ded8e9;border-radius:12px;font-size:16px}
+    button{width:100%;padding:14px;border:0;border-radius:12px;background:#7652c8;color:white;font-size:16px;font-weight:700;margin-top:14px}
+    button.secondary{background:#f0eaff;color:#6242a9}#status{padding:12px;border-radius:10px;background:#f7f4fc;white-space:pre-wrap}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Circle ✨</h1>
+  <p>Good people. Real moments. Shared worlds.</p>
+  <div id="auth">
+    <label for="name">Your name</label><input id="name" autocomplete="name" placeholder="How should we call you?">
+    <label for="username">Username</label><input id="username" autocomplete="username" placeholder="3–20 letters, numbers or _">
+    <label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+    <label for="password">Password</label><input id="password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
+    <button id="signup">Create account</button>
+    <button id="login" class="secondary">I already have an account</button>
+  </div>
+  <section id="signedin" hidden><h2>You're in Circle!</h2><p id="welcome"></p><button id="logout" class="secondary">Sign out</button></section>
+  <p id="status" role="status">Add your Supabase project details in config.js to connect Circle.</p>
+</main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
+const status = document.querySelector('#status');
+const auth = document.querySelector('#auth');
+const signedin = document.querySelector('#signedin');
+let supabase;
+if (SUPABASE_URL.startsWith('https://') && SUPABASE_PUBLISHABLE_KEY) {
+  supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const { data: { session } } = await supabase.auth.getSession();
+  showSession(session);
+} else {
+  status.textContent = 'Setup needed: open config.js and add your Supabase Project URL and Publishable key.';
+}
+function showSession(session) {
+  auth.hidden = !!session; signedin.hidden = !session;
+  if (session) { document.querySelector('#welcome').textContent = 'Signed in as ' + session.user.email; status.textContent = 'Your account is connected.'; }
+}
+document.querySelector('#signup').onclick = async () => {
+  if (!supabase) return;
+  const username = document.querySelector('#username').value.trim().toLowerCase();
+  const display_name = document.querySelector('#name').value.trim();
+  const email = document.querySelector('#email').value.trim();
+  const password = document.querySelector('#password').value;
+  if (!display_name || !/^[a-z0-9_]{3,20}$/.test(username) || !email || password.length < 6) { status.textContent = 'Please enter your name, a valid username (3–20 letters/numbers/_), email and password (6+ characters).'; return; }
+  status.textContent = 'Creating your account…';
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { username, display_name } } });
+  status.textContent = error ? error.message : (data.session ? 'Account created successfully!' : 'Check your email to confirm your account, then sign in.');
+  showSession(data.session);
+};
+document.querySelector('#login').onclick = async () => {
+  if (!supabase) return;
+  const email = document.querySelector('#email').value.trim();
+  const password = document.querySelector('#password').value;
+  status.textContent = 'Signing in…';
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  status.textContent = error ? error.message : 'Welcome back!';
+  showSession(data.session);
+};
+document.querySelector('#logout').onclick = async () => {
+  const { error } = await supabase.auth.signOut();
+  status.textContent = error ? error.message : 'You have signed out.';
+  showSession(null);
+};
+</script>
+</body>
+</html>
